@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12100e">
+<meta name="description" content="صوّر طبقك، راجع السعرات والبروتين، واحفظهم في يومك.">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="صوّر أكلك">
+<title>صوّر أكلك</title>
+<style>
+  :root{
+    --bg:#12100e; --card:#1c1917; --card2:#262220; --line:#332d29;
+    --text:#f5efe9; --muted:#a89c92; --accent:#ff8a3d; --accent-dim:#7a3f14;
+    --green:#4ade80; --red:#f87171;
+    --ring:339.29; /* 2*pi*54 */
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Noto Kufi Arabic","Cairo",Tahoma,sans-serif;
+    font-size:16px; line-height:1.6;
+    padding:calc(env(safe-area-inset-top) + 12px) 14px calc(env(safe-area-inset-bottom) + 24px);
+    max-width:520px; margin:0 auto; min-height:100vh;
+  }
+  header{display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:14px}
+  h1{font-size:21px; margin:0; font-weight:800; letter-spacing:0}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted); font-size:13px; margin:2px 0 0}
+  .icon-btn{
+    background:var(--card2); border:1px solid var(--line); color:var(--text);
+    width:42px; height:42px; border-radius:14px; display:grid; place-items:center;
+    cursor:pointer; flex:0 0 auto;
+  }
+  .icon-btn:active{transform:scale(.96)}
+  .card{background:var(--card); border:1px solid var(--line); border-radius:20px; padding:16px; margin-bottom:14px}
+
+  /* ring */
+  .ring-wrap{display:flex; align-items:center; gap:16px}
+  .ring{position:relative; width:132px; height:132px; flex:0 0 auto}
+  .ring svg{transform:rotate(-90deg)}
+  .ring .bg{stroke:#2b2523; stroke-width:11; fill:none}
+  .ring .fg{stroke:var(--accent); stroke-width:11; fill:none; stroke-linecap:round;
+    stroke-dasharray:var(--ring); stroke-dashoffset:var(--ring); transition:stroke-dashoffset .5s ease, stroke .3s}
+  .ring.over .fg{stroke:var(--red)}
+  .ring-txt{position:absolute; inset:0; display:grid; place-content:center; text-align:center}
+  .ring-txt .big{font-size:26px; font-weight:800; line-height:1.1}
+  .ring-txt .small{font-size:11px; color:var(--muted)}
+  .stats{flex:1; min-width:0}
+  .stat{display:flex; justify-content:space-between; gap:8px; padding:5px 0; font-size:14px; border-bottom:1px dashed var(--line)}
+  .stat:last-child{border-bottom:0}
+  .stat b{font-weight:800}
+  .stat .k{color:var(--muted)}
+  .protein{color:var(--green)}
+
+  /* buttons */
+  .btn{
+    display:flex; align-items:center; justify-content:center; gap:10px; width:100%;
+    background:var(--accent); color:#20160d; border:0; border-radius:18px;
+    padding:16px; font-size:17px; font-weight:800; font-family:inherit; cursor:pointer;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn[disabled]{opacity:.55}
+  .btn.secondary{background:var(--card2); color:var(--text); border:1px solid var(--line); font-weight:700}
+  .btn.ghost{background:transparent; color:var(--muted); border:1px solid var(--line); font-weight:600; padding:12px; font-size:14px}
+  .btn.small{padding:10px 14px; font-size:14px; width:auto}
+  .row{display:flex; gap:10px}
+  .hint{color:var(--muted); font-size:12px; text-align:center; margin-top:8px}
+  .warn{color:var(--accent); font-size:12.5px; text-align:center; margin-top:8px}
+
+  /* preview */
+  #preview-card{display:none}
+  #preview{width:100%; border-radius:14px; display:block; max-height:44vh; object-fit:cover; background:#000}
+  .spinner{display:none; align-items:center; justify-content:center; gap:10px; padding:16px; color:var(--muted); font-size:14px}
+  .spinner.on{display:flex}
+  .dot{width:9px; height:9px; border-radius:50%; background:var(--accent); animation:pulse 1s infinite ease-in-out}
+  .dot:nth-child(2){animation-delay:.15s}
+  .dot:nth-child(3){animation-delay:.3s}
+  @keyframes pulse{0%,100%{opacity:.25; transform:scale(.8)}50%{opacity:1; transform:scale(1)}}
+
+  /* draft / log */
+  .section-title{display:flex; align-items:center; justify-content:space-between; margin-bottom:10px}
+  .section-title h2{font-size:15px; margin:0; font-weight:800}
+  .section-title .meta{font-size:12px; color:var(--muted)}
+  .item{background:var(--card2); border:1px solid var(--line); border-radius:14px; padding:10px 12px; margin-bottom:9px}
+  .item-head{display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:9px}
+  .item-head .nm{font-size:15px; font-weight:700; line-height:1.35}
+  .item-fields{display:grid; grid-template-columns:1fr 1fr 1fr; gap:8px}
+  .item-fields label{display:block; font-size:11px; color:var(--muted); text-align:center}
+  .item input{
+    width:100%; background:#1a1715; border:1px solid var(--line); color:var(--text);
+    border-radius:10px; padding:9px 4px; font-size:15px; font-family:inherit; text-align:center;
+    margin-top:4px;
+  }
+  .item input:focus{outline:1px solid var(--accent); border-color:var(--accent)}
+  .del{background:transparent; border:0; color:var(--muted); font-size:17px; cursor:pointer; padding:2px 6px; line-height:1; font-family:inherit; border-radius:8px}
+  .del:active{background:#332d29}
+  .totals{display:flex; gap:14px; justify-content:flex-end; font-size:14px; padding-top:10px; border-top:1px solid var(--line); margin-top:4px}
+  .totals b{font-weight:800}
+  .meal{background:var(--card2); border-radius:14px; padding:10px 12px; margin-bottom:8px}
+  .meal .top{display:flex; justify-content:space-between; gap:8px; font-size:13px; color:var(--muted)}
+  .meal .body{font-size:13.5px; margin:4px 0 0}
+  .meal .nums{color:var(--muted); font-size:12.5px}
+  .empty{color:var(--muted); font-size:13.5px; text-align:center; padding:10px 0}
+  .toast{
+    position:fixed; inset-inline:0; bottom:calc(env(safe-area-inset-bottom) + 16px);
+    margin:0 auto; width:max-content; max-width:92vw;
+    background:#2b2523; color:var(--text); border:1px solid var(--line);
+    padding:11px 16px; border-radius:14px; font-size:14px; box-shadow:0 8px 24px rgba(0,0,0,.45);
+    opacity:0; transform:translateY(12px); transition:.25s; pointer-events:none; z-index:50; text-align:center;
+  }
+  .toast.on{opacity:1; transform:translateY(0)}
+  .toast.err{border-color:#5b2b2b; background:#3a1f1f}
+
+  /* modal */
+  .sheet{position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; z-index:60; align-items:flex-end; justify-content:center}
+  .sheet.on{display:flex}
+  .sheet-inner{
+    background:var(--card); width:100%; max-width:520px; border-radius:22px 22px 0 0;
+    padding:18px 16px calc(env(safe-area-inset-bottom) + 18px); max-height:92vh; overflow:auto;
+    border:1px solid var(--line); border-bottom:0;
+  }
+  .sheet h2{font-size:17px; margin:0 0 14px}
+  label.fld{display:block; font-size:13px; color:var(--muted); margin:14px 0 6px}
+  .fldinput{
+    width:100%; background:var(--card2); border:1px solid var(--line); color:var(--text);
+    border-radius:12px; padding:12px; font-size:15px; font-family:inherit;
+  }
+  .fldinput:focus{outline:1px solid var(--accent); border-color:var(--accent)}
+  .note{font-size:12px; color:var(--muted); margin-top:6px; line-height:1.55}
+  .kv{display:flex; justify-content:space-between; font-size:13px; color:var(--muted); padding:6px 0}
+  code{background:var(--card2); padding:2px 6px; border-radius:6px; font-size:12px; direction:ltr; display:inline-block}
+  .hidden{display:none !important}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <h1>صوّر <span>أكلك</span></h1>
+    <p class="sub">صوّر الطبق، راجع الأرقام، واحفظها في يومك.</p>
+  </div>
+  <button class="icon-btn" id="open-settings" aria-label="الإعدادات">
+    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round">
+      <circle cx="12" cy="12" r="3.2"/>
+      <path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.7 1.7 0 0 0-1.87-.34 1.7 1.7 0 0 0-1.03 1.56V21a2 2 0 1 1-4 0v-.11A1.7 1.7 0 0 0 8.9 19.3a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.7 15a1.7 1.7 0 0 0-1.56-1.03H3a2 2 0 1 1 0-4h.11A1.7 1.7 0 0 0 4.7 8.9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.7h.08A1.7 1.7 0 0 0 10.1 3.14V3a2 2 0 1 1 4 0v.11a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.7 1.7 0 0 0-.34 1.87v.08a1.7 1.7 0 0 0 1.56 1.03H21a2 2 0 1 1 0 4h-.11A1.7 1.7 0 0 0 19.4 15z"/>
+    </svg>
+  </button>
+</header>
+
+<!-- اليوم -->
+<section class="card">
+  <div class="ring-wrap">
+    <div class="ring" id="ring">
+      <svg width="132" height="132" viewBox="0 0 132 132" aria-hidden="true">
+        <circle class="bg" cx="66" cy="66" r="54"/>
+        <circle class="fg" id="ring-fg" cx="66" cy="66" r="54"/>
+      </svg>
+      <div class="ring-txt">
+        <div class="big" id="ring-kcal">0</div>
+        <div class="small">من <span id="ring-goal">2000</span> سعرة</div>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat"><span class="k">فاضل لك</span><b id="stat-left">2000 سعرة</b></div>
+      <div class="stat"><span class="k protein">بروتين النهارده</span><b class="protein" id="stat-protein">0 جم</b></div>
+      <div class="stat"><span class="k">وجبات محفوظة</span><b id="stat-meals">0</b></div>
+    </div>
+  </div>
+</section>
+
+<!-- التصوير -->
+<section class="card" id="snap-card">
+  <button class="btn" id="snap-btn">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/>
+      <circle cx="12" cy="13" r="4"/>
+    </svg>
+    صوّر أكلك
+  </button>
+  <div class="row" style="margin-top:10px">
+    <button class="btn secondary small" id="gallery-btn" style="flex:1">صورة من المعرض</button>
+  </div>
+  <p class="hint">التحليل بيحتاج نت. باقي التطبيق شغال أوفلاين.</p>
+  <input type="file" id="file-input" accept="image/*" class="hidden">
+  <input type="file" id="file-input-gallery" accept="image/*" class="hidden">
+</section>
+
+<!-- المعاينة والتحليل -->
+<section class="card" id="preview-card">
+  <img id="preview" alt="صورة الطبق">
+  <div class="spinner" id="spinner"><span class="dot"></span><span class="dot"></span><span class="dot"></span> <span id="spinner-txt">بحلّل الصورة...</span></div>
+  <div class="row" style="margin-top:12px">
+    <button class="btn ghost" id="cancel-btn" style="flex:1">إلغاء</button>
+  </div>
+</section>
+
+<!-- العناصر المقترحة -->
+<section class="card" id="draft-card" style="display:none">
+  <div class="section-title">
+    <h2>اللي لقيه في الصورة</h2>
+    <span class="meta" id="draft-note"></span>
+  </div>
+  <div id="draft-items"></div>
+  <div class="totals">
+    <span>الإجمالي: <b id="draft-kcal">0</b> سعرة</span>
+    <span class="protein"><b id="draft-protein">0</b> جم بروتين</span>
+  </div>
+  <button class="btn" id="save-btn" style="margin-top:14px">احفظ في يومي</button>
+  <p class="warn">تقدير، راجعه قبل الحفظ.</p>
+</section>
+
+<!-- سجل اليوم -->
+<section class="card">
+  <div class="section-title">
+    <h2>النهارده</h2>
+    <span class="meta" id="today-date"></span>
+  </div>
+  <div id="log-list"></div>
+</section>
+
+<!-- الإعدادات -->
+<div class="sheet" id="settings-sheet">
+  <div class="sheet-inner">
+    <h2>الإعدادات</h2>
+
+    <form onsubmit="return false">
+    <label class="fld" for="key-input">مفتاح Gemini API</label>
+    <input id="key-input" class="fldinput" type="password" inputmode="text" autocomplete="off" spellcheck="false" placeholder="AIza...">
+    </form>
+    <p class="note">المفتاح بيتسجل على جهازك بس، ومش بيتبعت لأي حد غير جوجل وقت التحليل. تجيبه من <code>aistudio.google.com/apikey</code> (مجاني).</p>
+
+    <label class="fld" for="goal-input">هدف السعرات اليومي</label>
+    <input id="goal-input" class="fldinput" type="number" inputmode="numeric" min="500" max="6000" step="50">
+
+    <div class="kv" style="margin-top:16px"><span>الموديل</span><code id="model-name">—</code></div>
+    <p class="note">لو الموديل وقف أو بقى مش متاح، غيّر السطر <code>const MODEL</code> في ملف index.html لموديل تاني زي <code>gemini-4-hydrogen</code> أو <code>gemini-3.5-flash-lite</code>.</p>
+    <p class="note">الصورة بتتبعت لجوجل للتحليل. على الخطة المجانية، جوجل ممكن تستخدم البيانات لتحسين خدماتها.</p>
+
+    <div class="row" style="margin-top:18px">
+      <button class="btn secondary small" id="clear-today" style="flex:1">امسح أكل النهارده</button>
+      <button class="btn secondary small" id="clear-all" style="flex:1">امسح كل البيانات</button>
+    </div>
+
+    <button class="btn" id="close-settings" style="margin-top:16px">تمام</button>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+'use strict';
+
+/* ============================================================
+   الإعدادات الأساسية
+   ============================================================ */
+// غيّر الموديل من هنا لو حبيت. أي موديل Gemini بيقرا صور شغال، شرط إنه متاح على مفتاحك.
+const MODEL = 'gemini-3.8-flash';
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
+const GOAL_DEFAULT = 2000;
+const MAX_IMAGE_SIDE = 1000;
+const JPEG_QUALITY = 0.82;
+
+const LS = { key:'syf_key', goal:'syf_goal', log:'syf_log' };
+
+/* ============================================================
+   جدول مرجعي للأكل المصري (تقريبي، لكل 100 جرام مطبوخ)
+   الغرض: تثبيت تقديرات الموديل بدل ما يخترع أرقام.
+   ============================================================ */
+const FOOD_TABLE = [
+  ['كشري', 160, 5.5],
+  ['مكرونة بالصلصة', 130, 4.2],
+  ['مكرونة بشاميل', 190, 7.5],
+  ['أرز أبيض مطبوخ', 130, 2.7],
+  ['أرز بالشعرية', 145, 3.0],
+  ['فول مدمس', 120, 7.6],
+  ['طعمية', 290, 6.5],
+  ['عيش بلدي', 265, 8.5],
+  ['عيش فينو', 280, 9.0],
+  ['محشي ورق عنب', 130, 3.5],
+  ['محشي كرنب', 125, 3.5],
+  ['محشي فلفل', 140, 4.5],
+  ['محشي كوسة', 120, 4.0],
+  ['بامية بالصلصة', 95, 2.5],
+  ['ملوخية', 80, 3.5],
+  ['مسقعة', 130, 3.0],
+  ['شاورما لحمة', 240, 18.0],
+  ['شاورما فراخ', 200, 17.0],
+  ['فراخ مشوية (صدور)', 165, 31.0],
+  ['فراخ مشوية (وراك)', 210, 26.0],
+  ['كفتة مشوية', 250, 17.0],
+  ['سمك بلطي مشوي', 128, 26.0],
+  ['سمك مقلي', 220, 22.0],
+  ['بطاطس مقلية', 312, 3.4],
+  ['بطاطس مسلوقة', 87, 2.0],
+  ['سلطة خضراء', 40, 1.2],
+  ['طحينة', 595, 17.0],
+  ['بابا غنوج', 150, 4.0],
+  ['جبنة قريش', 100, 11.0],
+  ['جبنة بيضاء', 260, 14.0],
+  ['جبنة رومي', 380, 25.0],
+  ['بيض مقلي', 196, 13.6],
+  ['بيض مسلوق', 155, 12.6],
+  ['زبادي', 60, 3.5],
+  ['لبن', 60, 3.3],
+  ['تمر', 280, 2.5],
+  ['فطير مشلتت', 400, 7.0],
+  ['بسبوسة', 380, 5.0],
+  ['كنافة', 350, 5.0],
+  ['بقلاوة', 430, 6.0],
+  ['حواوشي', 280, 16.0],
+  ['سجق', 300, 15.0],
+  ['برجر', 250, 15.0],
+  ['بيتزا', 266, 11.0],
+  ['شيبسي', 536, 7.0],
+  ['عصير برتقال', 45, 0.7],
+  ['شاي بلبن', 45, 1.5]
+];
+
+/* ============================================================
+   حالة التطبيق
+   ============================================================ */
+let state = { key:'', goal:GOAL_DEFAULT, log:{} };
+let draft = null;      // العناصر اللي رجعت من التحليل
+let draftNote = '';
+let currentObjectURL = null;
+let busy = false;
+
+const $ = (id) => document.getElementById(id);
+
+function todayKey(d){
+  const t = d || new Date();
+  const p = (n) => String(n).padStart(2,'0');
+  return t.getFullYear() + '-' + p(t.getMonth()+1) + '-' + p(t.getDate());
+}
+
+function load(){
+  try{ state.key = localStorage.getItem(LS.key) || ''; }catch(e){}
+  const g = parseInt(localStorage.getItem(LS.goal) || '', 10);
+  state.goal = (g >= 500 && g <= 6000) ? g : GOAL_DEFAULT;
+  try{ state.log = JSON.parse(localStorage.getItem(LS.log) || '{}') || {}; }catch(e){ state.log = {}; }
+  if (typeof state.log !== 'object' || Array.isArray(state.log)) state.log = {};
+}
+
+function persist(){
+  try{
+    localStorage.setItem(LS.key, state.key);
+    localStorage.setItem(LS.goal, String(state.goal));
+    localStorage.setItem(LS.log, JSON.stringify(state.log));
+  }catch(e){ toast('مش قادر أحفظ على الجهاز', true); }
+}
+
+function todayMeals(){
+  const k = todayKey();
+  if (!Array.isArray(state.log[k])) state.log[k] = [];
+  return state.log[k];
+}
+
+/* ============================================================
+   رسم الواجهة
+   ============================================================ */
+function num(n, d){
+  const v = Number(n);
+  if (!isFinite(v)) return '0';
+  return d ? v.toFixed(d).replace(/\.0+$/,'') : String(Math.round(v));
+}
+
+function totalsOf(meals){
+  let kcal = 0, protein = 0;
+  meals.forEach(m => (m.items||[]).forEach(it => { kcal += Number(it.kcal)||0; protein += Number(it.protein)||0; }));
+  return { kcal: Math.round(kcal), protein: Math.round(protein) };
+}
+
+function render(){
+  const meals = todayMeals();
+  const t = totalsOf(meals);
+  const goal = state.goal;
+
+  $('ring-goal').textContent = goal;
+  $('ring-kcal').textContent = t.kcal;
+  const pct = Math.min(t.kcal / goal, 1);
+  const fg = $('ring-fg');
+  fg.style.strokeDashoffset = String(339.29 * (1 - pct));
+  $('ring').classList.toggle('over', t.kcal > goal);
+
+  const left = goal - t.kcal;
+  $('stat-left').textContent = left >= 0 ? (left + ' سعرة') : ('عدّيت الهدف بـ ' + Math.abs(left) + ' سعرة');
+  $('stat-protein').textContent = t.protein + ' جم';
+  $('stat-meals').textContent = String(meals.length);
+
+  $('today-date').textContent = new Date().toLocaleDateString('ar-EG', {weekday:'long', day:'numeric', month:'long'});
+
+  // السجل
+  const list = $('log-list');
+  if (!meals.length){
+    list.innerHTML = '<div class="empty">لسه مفيش أكل محفوظ النهارده.</div>';
+  } else {
+    list.innerHTML = meals.map((m, i) => {
+      const mt = totalsOf([m]);
+      const names = (m.items||[]).map(it => it.name).join(' + ');
+      let time = '';
+      if (m.at){
+        const dt = new Date(m.at);
+        const hh = dt.getHours() % 12 || 12;
+        time = hh + ':' + String(dt.getMinutes()).padStart(2,'0') + ' ' + (dt.getHours() < 12 ? 'ص' : 'م');
+      }
+      return '<div class="meal">'
+        + '<div class="top"><span dir="ltr" style="unicode-bidi:isolate">' + esc(time) + '</span><span>' + mt.kcal + ' سعرة · ' + mt.protein + ' جم بروتين</span></div>'
+        + '<div class="body">' + esc(names) + '</div>'
+        + '<div class="top" style="margin-top:6px"><span class="nums">' + (m.items||[]).length + ' عنصر</span>'
+        + '<button class="del" data-del-meal="' + i + '" aria-label="امسح الوجبة">✕</button></div>'
+        + '</div>';
+    }).join('');
+  }
+
+  // حالة زرار التصوير
+  $('snap-btn').disabled = busy;
+}
+
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+function toast(msg, isErr){
+  const el = $('toast');
+  el.textContent = msg;
+  el.classList.toggle('err', !!isErr);
+  el.classList.add('on');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.remove('on'), 3600);
+}
+
+/* ============================================================
+   اختيار الصورة
+   ============================================================ */
+function pickPhoto(fromCamera){
+  if (busy) return;
+  if (!state.key){
+    openSettings();
+    toast('حط مفتاح Gemini الأول', true);
+    return;
+  }
+  const input = fromCamera ? $('file-input') : $('file-input-gallery');
+  input.value = '';
+  input.click();
+}
+
+async function onFile(input){
+  const file = input.files && input.files[0];
+  if (!file) return;
+  if (!file.type.startsWith('image/')){ toast('اختار صورة', true); return; }
+
+  if (currentObjectURL) URL.revokeObjectURL(currentObjectURL);
+  currentObjectURL = URL.createObjectURL(file);
+  $('preview').src = currentObjectURL;
+  $('preview-card').style.display = 'block';
+  $('draft-card').style.display = 'none';
+  $('preview-card').scrollIntoView({behavior:'smooth', block:'center'});
+
+  busy = true;
+  render();
+  setSpinner(true, 'بحلّل الصورة...');
+
+  try{
+    const b64 = await fileToBase64(file);
+    const items = await analyze(b64);
+    if (!items.length){
+      toast('مش لاقي أكل في الصورة، جرّب صورة أوضح', true);
+      setSpinner(false);
+      return;
+    }
+    draft = items;
+    renderDraft();
+  }catch(err){
+    setSpinner(false);
+    toast(err && err.message ? err.message : 'حصلت مشكلة، جرّب تاني', true);
+  }finally{
+    busy = false;
+    render();
+    setSpinner(false);
+  }
+}
+
+function setSpinner(on, txt){
+  const sp = $('spinner');
+  sp.classList.toggle('on', !!on);
+  if (txt) $('spinner-txt').textContent = txt;
+}
+
+/* تصغير الصورة وتحويلها لـ base64 (JPEG) */
+function fileToBase64(file){
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    const url = URL.createObjectURL(file);
+    img.onload = () => {
+      try{
+        const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(0, 0, w, h);
+        ctx.drawImage(img, 0, 0, w, h);
+        const dataURL = canvas.toDataURL('image/jpeg', JPEG_QUALITY);
+        URL.revokeObjectURL(url);
+        resolve(dataURL.split(',')[1]);
+      }catch(e){ URL.revokeObjectURL(url); reject(e); }
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('مش قادر أقرا الصورة')); };
+    img.src = url;
+  });
+}
+
+/* ============================================================
+   نداء Gemini
+   ============================================================ */
+const RESPONSE_SCHEMA = {
+  type: 'object',
+  properties: {
+    items: {
+      type: 'array',
+      description: 'عناصر الأكل الظاهرة في الطبق',
+      items: {
+        type: 'object',
+        properties: {
+          name: { type: 'string', description: 'اسم العنصر بالمصري، زي: كشري، فراخ مشوية' },
+          grams: { type: 'number', description: 'الوزن التقديري بالجرام للكمية اللي في الطبق' },
+          kcal: { type: 'number', description: 'السعرات الحرارية للكمية دي' },
+          protein: { type: 'number', description: 'البروتين بالجرام للكمية دي' }
+        },
+        required: ['name', 'grams', 'kcal', 'protein']
+      }
+    },
+    note: { type: 'string', description: 'ملاحظة قصيرة لو فيه حاجة مش واضحة' }
+  },
+  required: ['items']
+};
+
+function buildPrompt(){
+  const table = FOOD_TABLE.map(r => r[0] + ': ' + r[1] + ' سعرة، ' + r[2] + ' جم بروتين').join('\n');
+  return [
+    'حلّل صورة الطبق ده وقدّر الأكل اللي فيه.',
+    '',
+    'قواعد:',
+    '- الأكل مصري/عربي الأول. استخدم الأسماء الشائعة في مصر.',
+    '- اسم العنصر يكون بسيط ومصري زي: أرز أبيض، فراخ مشوية، سلطة، كشري. من غير وصف زايد ولا ترجمة إنجليزي.',
+    '- قسّم الطبق لعناصر منفصلة (مثال: أرز، فراخ مشوية، سلطة).',
+    '- قدّر الوزن بالجرام للكمية اللي في الطبق زي ما هي مقدّمة، مش وزنها خام.',
+    '- احسب السعرات والبروتين من الجدول المرجعي ده (لكل 100 جرام)، وعدّل بالتناسب مع الوزن.',
+    '- لو العنصر مش في الجدول، قرّبه لأقرب عنصر.',
+    '- لو الصورة مفيهاش أكل، رجّع items فاضي واكتب في note: مفيش أكل في الصورة.',
+    '- متكتبش أي كلام عن دقة التقدير.',
+    '',
+    'الجدول المرجعي (سعرة / بروتين لكل 100 جم):',
+    table
+  ].join('\n');
+}
+
+async function analyze(base64){
+  if (!navigator.onLine) throw new Error('محتاج نت للتحليل. الأكل المحفوظ شغال أوفلاين.');
+
+  const body = {
+    contents: [{
+      role: 'user',
+      parts: [
+        { text: buildPrompt() },
+        { inline_data: { mime_type: 'image/jpeg', data: base64 } }
+      ]
+    }],
+    generationConfig: {
+      temperature: 0.2,
+      responseMimeType: 'application/json',
+      responseSchema: RESPONSE_SCHEMA
+    }
+  };
+
+  const url = API_BASE + encodeURIComponent(MODEL) + ':generateContent';
+  const post = (payload) => fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.key },
+    body: JSON.stringify(payload)
+  });
+
+  let res;
+  try{
+    res = await post(body);
+  }catch(e){
+    throw new Error('الطلب فشل. اتأكد من النت وجرّب تاني.');
+  }
+
+  // لو جوجل رفضت شكل الطلب (اسم حقل في generationConfig اتغيّر)، نجرب تاني
+  // من غير responseSchema/responseMimeType. البرومبت بيطلب JSON أصلاً.
+  if (res.status === 400){
+    let txt = '';
+    try{ txt = await res.clone().text(); }catch(e){}
+    if (/responseSchema|responseMimeType|response_schema|Unknown name|Invalid JSON payload/i.test(txt)){
+      try{
+        res = await post({ contents: body.contents, generationConfig: { temperature: 0.2 } });
+      }catch(e){
+        throw new Error('الطلب فشل. اتأكد من النت وجرّب تاني.');
+      }
+    }
+  }
+
+  if (!res.ok){
+    throw new Error(await describeError(res));
+  }
+
+  const data = await res.json();
+  return parseResponse(data);
+}
+
+async function describeError(res){
+  let detail = '';
+  try{
+    const j = await res.json();
+    if (j && j.error && j.error.message) detail = String(j.error.message);
+  }catch(e){}
+  const code = res.status;
+  if (code === 400){
+    if (/API key not valid|API_KEY_INVALID/i.test(detail)) return 'المفتاح مش صح. راجع المفتاح في الإعدادات.';
+    if (/not found|NOT_FOUND|not supported/i.test(detail)) return 'الموديل مش متاح على مفتاحك. غيّر الموديل في index.html.';
+    return 'جوجل رفضت الطلب. راجع المفتاح في الإعدادات.' + (detail ? ' (' + detail.slice(0,90) + ')' : '');
+  }
+  if (code === 401 || code === 403) return 'المفتاح مش مفعّل أو مش مسموح. جرّب مفتاح تاني من AI Studio.';
+  if (code === 429) return 'وصلت لحد الاستخدام المجاني. استنى دقيقة وجرّب تاني.';
+  if (code >= 500) return 'سيرفر جوجل واقع دلوقتي. جرّب بعد شوية.';
+  return 'حصلت مشكلة (' + code + '). جرّب تاني.' + (detail ? ' ' + detail.slice(0,90) : '');
+}
+
+function parseResponse(data){
+  const cand = data && data.candidates && data.candidates[0];
+  if (!cand){
+    const why = data && data.promptFeedback && data.promptFeedback.blockReason;
+    if (why) throw new Error('الصورة اترفضت من فلتر الأمان. جرّب صورة تانية.');
+    throw new Error('مفيش رد من الموديل. جرّب تاني.');
+  }
+  if (cand.finishReason && cand.finishReason !== 'STOP' && cand.finishReason !== 'MAX_TOKENS'){
+    if (cand.finishReason === 'SAFETY') throw new Error('الصورة اترفضت من فلتر الأمان. جرّب صورة تانية.');
+  }
+  const parts = (cand.content && cand.content.parts) || [];
+  const text = parts.filter(p => p && typeof p.text === 'string').map(p => p.text).join('');
+  if (!text) throw new Error('رد الموديل فاضي. جرّب صورة تانية.');
+
+  let obj;
+  try{ obj = JSON.parse(text); }
+  catch(e){
+    const m = text.match(/\{[\s\S]*\}/);
+    if (!m) throw new Error('رد الموديل مش مفهوم. جرّب تاني.');
+    obj = JSON.parse(m[0]);
+  }
+
+  draftNote = (obj && obj.note) ? String(obj.note) : '';
+  const items = Array.isArray(obj && obj.items) ? obj.items : [];
+  return items.map(it => ({
+    name: String(it && it.name ? it.name : 'عنصر'),
+    grams: clampNum(it && it.grams, 0, 5000, 100),
+    kcal: clampNum(it && it.kcal, 0, 5000, 0),
+    protein: clampNum(it && it.protein, 0, 500, 0)
+  })).filter(it => it.kcal > 0 || it.grams > 0);
+}
+
+function clampNum(v, min, max, dflt){
+  const n = Number(v);
+  if (!isFinite(n)) return dflt;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+
+/* ============================================================
+   رسم العناصر المقترحة + الحفظ
+   ============================================================ */
+function renderDraft(){
+  if (!draft || !draft.length){ $('draft-card').style.display = 'none'; return; }
+  $('draft-card').style.display = 'block';
+  $('draft-note').textContent = draftNote || '';
+  const wrap = $('draft-items');
+  wrap.innerHTML = draft.map((it, i) =>
+    '<div class="item">'
+    + '<div class="item-head">'
+    +   '<span class="nm">' + esc(it.name) + '</span>'
+    +   '<button class="del" data-del="' + i + '" aria-label="شيل ' + esc(it.name) + '">✕</button>'
+    + '</div>'
+    + '<div class="item-fields">'
+    +   '<label>الوزن (جم)<input type="number" inputmode="decimal" min="0" step="10" value="' + it.grams + '" data-i="' + i + '" data-f="grams" aria-label="وزن ' + esc(it.name) + '"></label>'
+    +   '<label>سعرات<input type="number" inputmode="decimal" min="0" step="10" value="' + it.kcal + '" data-i="' + i + '" data-f="kcal" aria-label="سعرات ' + esc(it.name) + '"></label>'
+    +   '<label>بروتين<input type="number" inputmode="decimal" min="0" step="1" value="' + it.protein + '" data-i="' + i + '" data-f="protein" aria-label="بروتين ' + esc(it.name) + '"></label>'
+    + '</div>'
+    + '</div>'
+  ).join('');
+  updateDraftTotals();
+  $('draft-card').scrollIntoView({behavior:'smooth', block:'start'});
+}
+
+function updateDraftTotals(){
+  const t = totalsOf([{items:draft||[]}]);
+  $('draft-kcal').textContent = t.kcal;
+  $('draft-protein').textContent = t.protein;
+}
+
+function saveDraft(){
+  if (!draft || !draft.length){ toast('مفيش عناصر تحفظها', true); return; }
+  const meals = todayMeals();
+  meals.push({ at: Date.now(), items: draft.map(it => ({...it})) });
+  persist();
+  draft = null; draftNote = '';
+  $('draft-card').style.display = 'none';
+  $('preview-card').style.display = 'none';
+  render();
+  toast('اتحفظ في يومك');
+}
+
+/* ============================================================
+   الإعدادات
+   ============================================================ */
+function openSettings(){
+  $('key-input').value = state.key;
+  $('goal-input').value = state.goal;
+  $('model-name').textContent = MODEL;
+  $('settings-sheet').classList.add('on');
+}
+
+function closeSettings(){
+  const k = $('key-input').value.trim();
+  state.key = k;
+  const g = parseInt($('goal-input').value, 10);
+  if (isFinite(g) && g >= 500 && g <= 6000) state.goal = g;
+  persist();
+  $('settings-sheet').classList.remove('on');
+  render();
+}
+
+/* ============================================================
+   ربط الأحداث
+   ============================================================ */
+$('snap-btn').addEventListener('click', () => pickPhoto(true));
+$('gallery-btn').addEventListener('click', () => pickPhoto(false));
+$('file-input').addEventListener('change', (e) => onFile(e.target));
+$('file-input-gallery').addEventListener('change', (e) => onFile(e.target));
+
+$('cancel-btn').addEventListener('click', () => {
+  $('preview-card').style.display = 'none';
+  $('draft-card').style.display = 'none';
+  draft = null;
+});
+
+$('draft-items').addEventListener('input', (e) => {
+  const el = e.target;
+  if (!el || !el.dataset || !draft) return;
+  const i = parseInt(el.dataset.i, 10);
+  const f = el.dataset.f;
+  if (!draft[i] || !f) return;
+  const v = Number(el.value);
+  draft[i][f] = isFinite(v) && v >= 0 ? v : 0;
+  updateDraftTotals();
+});
+
+$('draft-items').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-del]');
+  if (!b || !draft) return;
+  draft.splice(parseInt(b.dataset.del, 10), 1);
+  if (!draft.length){ $('draft-card').style.display = 'none'; return; }
+  renderDraft();
+});
+
+$('save-btn').addEventListener('click', saveDraft);
+
+$('log-list').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-del-meal]');
+  if (!b) return;
+  const meals = todayMeals();
+  meals.splice(parseInt(b.dataset.delMeal, 10), 1);
+  persist();
+  render();
+});
+
+$('open-settings').addEventListener('click', openSettings);
+$('close-settings').addEventListener('click', closeSettings);
+$('settings-sheet').addEventListener('click', (e) => {
+  if (e.target === $('settings-sheet')) closeSettings();
+});
+
+$('clear-today').addEventListener('click', () => {
+  if (!confirm('تمسح كل أكل النهارده؟')) return;
+  state.log[todayKey()] = [];
+  persist();
+  render();
+  toast('اتمسح');
+});
+
+$('clear-all').addEventListener('click', () => {
+  if (!confirm('تمسح كل البيانات والمفتاح من الجهاز؟')) return;
+  state = { key:'', goal:GOAL_DEFAULT, log:{} };
+  try{ localStorage.removeItem(LS.key); localStorage.removeItem(LS.goal); localStorage.removeItem(LS.log); }catch(e){}
+  render();
+  toast('اتمسحت كل البيانات');
+});
+
+window.addEventListener('online', () => toast('النت رجع'));
+window.addEventListener('offline', () => toast('مفيش نت. التحليل هيقف لحد ما النت يرجع.', true));
+
+/* ============================================================
+   التشغيل
+   ============================================================ */
+load();
+render();
+
+if ('serviceWorker' in navigator){
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
